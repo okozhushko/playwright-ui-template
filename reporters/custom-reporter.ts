@@ -66,9 +66,9 @@ export default class CustomReporter implements Reporter {
   }
 
   // Only `test.step()` calls (this project's Page Object actions — see
-  // e.g. `pages/opencart/marketplace.page.ts`'s `search()`) are printed
-  // live, not every internal Playwright API/fixture/hook step — those
-  // would be far too noisy to be useful here.
+  // e.g. `examples/opencart/pages/marketplace.page.ts`'s `search()`) are
+  // printed live, not every internal Playwright API/fixture/hook step —
+  // those would be far too noisy to be useful here.
   onStepEnd(_test: TestCase, _result: TestResult, step: TestStep): void {
     if (step.category !== 'test.step') {
       return;

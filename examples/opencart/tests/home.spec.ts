@@ -1,8 +1,8 @@
-import { test, expect } from '../../fixtures/base.fixture';
+import { test, expect } from '../fixtures/opencart.fixture';
 
 /**
  * https://www.opencart.com/ — homepage smoke coverage + primary navigation.
- * See `pages/opencart/home.page.ts` for why this domain's "homepage" is a
+ * See `examples/opencart/pages/home.page.ts` for why this domain's "homepage" is a
  * marketing page rather than a product catalog front page.
  */
 test.describe('OpenCart.com homepage', () => {
@@ -35,7 +35,7 @@ test.describe('OpenCart.com homepage', () => {
   });
 
   // Both tests below are skipped for the same reason documented at the top
-  // of tests/opencart/account.spec.ts: `route=account/login` and
+  // of examples/opencart/tests/account.spec.ts: `route=account/login` and
   // `route=account/register` serve a Cloudflare "Just a moment..." bot
   // challenge to every fresh, automated Playwright browser context on this
   // production site (confirmed reproducible, headless and headed, waiting

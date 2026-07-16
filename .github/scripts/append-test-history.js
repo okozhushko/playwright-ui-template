@@ -76,9 +76,10 @@ history.push({
   timestamp: new Date().toISOString(),
   sha: gitSha(),
   branch: gitBranch(),
-  // dev/stage/prod (see config/env.ts) — all three point at the same real
-  // opencart.com URL today, but this keeps the history record honest about
-  // which target a run said it was exercising.
+  // dev/stage/prod (see config/env.ts) — all three default to the same
+  // worked-example URL (opencart.com) out of the box, but this keeps the
+  // history record honest about which target a run said it was exercising,
+  // for a real project's own genuinely-separate environments too.
   testEnv: process.env.TEST_ENV ?? 'prod',
   total: summary.total,
   passed: summary.passed,

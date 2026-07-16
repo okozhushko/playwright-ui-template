@@ -1,7 +1,7 @@
 import { test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { OpenCartBasePage } from './opencart-base.page';
-import { NavComponent } from '../components/nav.component';
+import { NavComponent } from './components/nav.component';
 
 /**
  * https://www.opencart.com/index.php?route=account/register
@@ -13,7 +13,7 @@ import { NavComponent } from '../components/nav.component';
  * into the DOM at that point and must be solved to enable the button.
  * Because that challenge can't be solved deterministically, and this is
  * opencart.com's real production account system, this suite intentionally
- * never submits this form — see `tests/opencart/account.spec.ts` for what
+ * never submits this form — see `examples/opencart/tests/account.spec.ts` for what
  * is/isn't asserted and why.
  */
 export class OpenCartRegisterPage extends OpenCartBasePage {

@@ -8,15 +8,17 @@
  * (reports/results.json) rather than just the pass/fail summary line, which
  * hides retries entirely.
  *
- * Deliberately a warning annotation, not a hard failure: this suite targets
- * a real production site (opencart.com) behind Cloudflare, which has a
- * documented, external rate-limiting/flakiness risk (see README.md and
- * tests/opencart/cart-checkout.spec.ts) that `retries` legitimately exists
- * to absorb. Silently ignoring retries would hide real bugs; hard-failing
- * on every retry would also fail the build for that already-documented,
- * external cause. Surfacing it loudly (without blocking) is the middle
- * ground — tighten this to `process.exitCode = 1` once/if that external
- * flakiness source is resolved (e.g. an allowlisted CI IP).
+ * Deliberately a warning annotation, not a hard failure: whatever suite this
+ * runs against may have a documented, external rate-limiting/flakiness risk
+ * that `retries` legitimately exists to absorb — the worked example under
+ * `examples/opencart/` is one real instance of this (a real production site,
+ * opencart.com, behind Cloudflare; see README.md and
+ * examples/opencart/tests/cart-checkout.spec.ts). Silently ignoring retries
+ * would hide real bugs; hard-failing on every retry would also fail the
+ * build for an already-documented, external cause. Surfacing it loudly
+ * (without blocking) is the middle ground — tighten this to
+ * `process.exitCode = 1` once/if your suite has no such external flakiness
+ * source to absorb.
  */
 const fs = require('node:fs');
 

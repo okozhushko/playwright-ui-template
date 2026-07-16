@@ -36,30 +36,32 @@ function resolveTestEnvironment(): TestEnvironment {
 }
 
 /**
- * Picks opencart.com's base URL for the selected `TEST_ENV`.
+ * Picks the base URL for the selected `TEST_ENV`.
  *
- * OpenCart.com itself has no separate dev/stage/prod deployment of its
- * own — it's one real production site (see README.md's "OpenCart.com
- * suite" section) — so all three environments default to the same URL.
- * That's not a placeholder bug: it's what makes `TEST_ENV` work out of the
- * box for *this* project, while still being the real extensibility point a
- * team adapting this framework for an application that genuinely has
- * separate dev/stage/prod deployments would point at their real per
- * -environment URLs via `OPENCART_DEV_BASE_URL` / `OPENCART_STAGE_BASE_URL`
- * / `OPENCART_PROD_BASE_URL`.
+ * `APP_DEV_BASE_URL` / `APP_STAGE_BASE_URL` / `APP_PROD_BASE_URL` are the
+ * real extensibility point here: point each one at your own application's
+ * actual per-environment deployment, and `TEST_ENV` picks between them.
  *
- * `OPENCART_BASE_URL`, if set, overrides all of the above — for a one-off
- * local run against an arbitrary URL without touching `TEST_ENV`.
+ * All three default to `https://www.opencart.com` — the target of the
+ * worked example under `examples/opencart/` (see README.md's "Worked
+ * example" section). That's not a claim that a real application has one
+ * production URL for all three environments; it's what makes `TEST_ENV`
+ * (and the example suite) work out of the box with zero `.env` setup.
+ * Replace these defaults — or set the env vars below — once you've swapped
+ * in your own application.
+ *
+ * `APP_BASE_URL`, if set, overrides all of the above — for a one-off local
+ * run against an arbitrary URL without touching `TEST_ENV`.
  */
-function resolveOpenCartBaseURL(testEnvironment: TestEnvironment): string {
-  if (process.env.OPENCART_BASE_URL) {
-    return process.env.OPENCART_BASE_URL;
+function resolveBaseURL(testEnvironment: TestEnvironment): string {
+  if (process.env.APP_BASE_URL) {
+    return process.env.APP_BASE_URL;
   }
 
   const urlByEnvironment: Record<TestEnvironment, string> = {
-    dev: required('OPENCART_DEV_BASE_URL', 'https://www.opencart.com'),
-    stage: required('OPENCART_STAGE_BASE_URL', 'https://www.opencart.com'),
-    prod: required('OPENCART_PROD_BASE_URL', 'https://www.opencart.com'),
+    dev: required('APP_DEV_BASE_URL', 'https://www.opencart.com'),
+    stage: required('APP_STAGE_BASE_URL', 'https://www.opencart.com'),
+    prod: required('APP_PROD_BASE_URL', 'https://www.opencart.com'),
   };
 
   return urlByEnvironment[testEnvironment];
@@ -68,21 +70,15 @@ function resolveOpenCartBaseURL(testEnvironment: TestEnvironment): string {
 const testEnvironment = resolveTestEnvironment();
 
 export const env = {
-  baseURL: required('BASE_URL', 'https://the-internet.herokuapp.com'),
+  testEnvironment,
+  baseURL: resolveBaseURL(testEnvironment),
   credentials: {
-    // Demo credentials for the-internet.herokuapp.com/login sandbox.
-    // Replace with `TEST_USER_*` env vars for a real application.
-    username: process.env.TEST_USER_USERNAME ?? 'tomsmith',
-    password: process.env.TEST_USER_PASSWORD ?? 'SuperSecretPassword!',
-  },
-  // A second, unrelated target under test (see pages/opencart/). Kept
-  // separate from `baseURL` above rather than replacing it, so the
-  // the-internet.herokuapp.com example suite keeps working unmodified —
-  // OpenCart Page Objects build absolute URLs from this instead of relying
-  // on Playwright's global `baseURL`.
-  opencart: {
-    testEnvironment,
-    baseURL: resolveOpenCartBaseURL(testEnvironment),
+    // Placeholder test-user credentials — replace with your own
+    // application's real test-account env vars (or, for anything beyond a
+    // single hardcoded pair, hand this off to a test-data-engineer-owned
+    // fixture/builder instead).
+    username: process.env.TEST_USER_USERNAME ?? 'demo-user',
+    password: process.env.TEST_USER_PASSWORD ?? 'demo-password',
   },
   isCI: process.env.CI === 'true' || process.env.CI === '1',
 } as const;

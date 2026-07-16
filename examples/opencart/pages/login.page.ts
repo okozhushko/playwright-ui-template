@@ -1,15 +1,15 @@
 import { test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { OpenCartBasePage } from './opencart-base.page';
-import { NavComponent } from '../components/nav.component';
-import { AlertComponent } from '../components/alert.component';
+import { NavComponent } from './components/nav.component';
+import { AlertComponent } from './components/alert.component';
 
 /**
  * https://www.opencart.com/index.php?route=account/login
  *
- * Named `OpenCartLoginPage` (rather than `LoginPage`) to avoid colliding
- * with `pages/login.page.ts`, the unrelated the-internet.herokuapp.com
- * example Page Object of the same conceptual role.
+ * Named `OpenCartLoginPage` (rather than `LoginPage`) so a real project
+ * that later adds its own `<Name>LoginPage` alongside this example doesn't
+ * collide with it.
  */
 export class OpenCartLoginPage extends OpenCartBasePage {
   readonly nav: NavComponent;

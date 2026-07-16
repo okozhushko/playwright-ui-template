@@ -1,9 +1,9 @@
 import { test as base } from '@playwright/test';
-import { OpenCartHomePage } from '../pages/opencart/home.page';
-import { MarketplacePage } from '../pages/opencart/marketplace.page';
-import { ProductPage } from '../pages/opencart/product.page';
-import { OpenCartLoginPage } from '../pages/opencart/login.page';
-import { OpenCartRegisterPage } from '../pages/opencart/register.page';
+import { OpenCartHomePage } from '../pages/home.page';
+import { MarketplacePage } from '../pages/marketplace.page';
+import { ProductPage } from '../pages/product.page';
+import { OpenCartLoginPage } from '../pages/login.page';
+import { OpenCartRegisterPage } from '../pages/register.page';
 
 /**
  * Extends the base Playwright `test` with one fixture per Page Object, so

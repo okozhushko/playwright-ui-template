@@ -240,7 +240,7 @@ function render(history) {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Playwright test history — ui-playwright-framework</title>
+<title>Playwright test history — playwright-ui-template</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; margin: 0; padding: 24px; color: #1a1a1a; background: #fafafa; }
   h1 { margin-bottom: 4px; }
@@ -266,7 +266,7 @@ function render(history) {
 </head>
 <body>
   <h1>Playwright test history</h1>
-  <p class="subtitle">ui-playwright-framework — tracked against opencart.com. Regenerated automatically after each run on <code>main</code>.</p>
+  <p class="subtitle">playwright-ui-template — tracked against whatever <code>TEST_ENV</code>/base URL each run targeted. Regenerated automatically after each run on <code>main</code>.</p>
   ${body}
   <footer>Generated ${generatedAt}. Source: <code>history.json</code> in this branch (<code>test-history</code>) — see the main repo's README for how this is produced.</footer>
 </body>

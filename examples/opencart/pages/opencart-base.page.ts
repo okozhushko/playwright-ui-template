@@ -1,15 +1,18 @@
 import { test } from '@playwright/test';
 import type { Response } from '@playwright/test';
-import { BasePage } from '../base.page';
-import { env } from '../../config/env';
+import { BasePage } from '../../../pages/base.page';
 
 /**
  * Shared base for every www.opencart.com Page Object.
  *
- * Builds an absolute URL from `env.opencart.baseURL` rather than relying on
- * Playwright's global `baseURL` (`playwright.config.ts`) — keeps this
- * suite's target independent of whatever `BASE_URL` a future, unrelated
- * suite in this repo might configure for itself.
+ * Navigates relative to Playwright's global `baseURL` (`use.baseURL` in
+ * playwright.config.ts, resolved from `APP_*_BASE_URL` — see
+ * `config/env.ts`) via the inherited `this.page.goto(path)`, the same
+ * pattern `BasePage.goto()` itself demonstrates — rather than building an
+ * absolute URL by hand. This is the idiomatic Playwright approach and is
+ * exactly what a real project's own Page Objects should do too; the only
+ * thing this example base class adds on top is the rate-limit guard below,
+ * which is specific to testing a real, Cloudflare-fronted external site.
  */
 export class OpenCartBasePage extends BasePage {
   protected async gotoPath(path: string): Promise<void> {
@@ -18,7 +21,7 @@ export class OpenCartBasePage extends BasePage {
     // see playwright.config.ts) always shows which page a test was
     // navigating to, not just a generic "test failed".
     await test.step(`Navigate to ${path}`, async () => {
-      const response = await this.page.goto(`${env.opencart.baseURL}${path}`);
+      const response = await this.page.goto(path);
       this.assertNotRateLimited(response);
     });
   }

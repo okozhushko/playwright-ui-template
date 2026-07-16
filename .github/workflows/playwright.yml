@@ -10,13 +10,15 @@ on:
   schedule:
     # 01:00 UTC ≈ 03:00–04:00 Europe/Kyiv depending on DST — an off-hours
     # nightly run, timed so it's unlikely to overlap with anyone actively
-    # iterating on the suite during the day (and with other CI traffic that
-    # might already have opencart.com's Cloudflare on edge — see the
-    # "OpenCart.com suite" section in README.md).
+    # iterating on the suite during the day (and, for the worked example
+    # under `examples/opencart/`, with other CI traffic that might already
+    # have www.opencart.com's Cloudflare on edge — see the "Worked example"
+    # section in README.md).
     - cron: '0 1 * * *'
   # Lets anyone trigger a run on demand from the Actions tab, e.g. to
-  # re-verify after opencart.com's own rate limiting has cleared, or to spot
-  # -check a different project/spec without editing this file.
+  # re-verify after the example target's own rate limiting has cleared (see
+  # README.md's "Worked example" section), or to spot-check a different
+  # project/spec without editing this file.
   workflow_dispatch:
     inputs:
       project:
@@ -37,7 +39,11 @@ on:
 # A new push/dispatch on the same branch supersedes any run already in
 # flight instead of piling up alongside it — this is exactly what protected
 # us from ourselves during development, when a manual dispatch and a push
-# briefly ran concurrently and doubled up on requests to opencart.com.
+# briefly ran concurrently and doubled up on requests to the worked
+# example's target, www.opencart.com (a real, external, rate-limited site —
+# see README.md's "Worked example" section). Worth keeping even after you
+# swap in your own application: this guard is generically useful against
+# any target, not just this one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -49,9 +55,11 @@ permissions:
   contents: read
 
 jobs:
-  # Fast, free-of-network-flakiness checks that gate the (slower, live-site,
-  # Cloudflare-exposed) e2e job below. No point spending time installing
-  # browsers and hitting opencart.com if these fail.
+  # Fast, free-of-network-flakiness checks that gate the (slower, e2e) job
+  # below, which — until you replace the worked example under
+  # `examples/opencart/` with your own suite — hits a real, live, Cloudflare
+  # -fronted external site. No point spending time installing browsers and
+  # hitting it if these fail.
   quality-gates:
     name: Quality gates
     runs-on: ubuntu-latest
@@ -101,14 +109,21 @@ jobs:
       # only fails at test-run time, after browsers are already installed
       # and the suite has started hitting the live site) — this catches an
       # accidentally committed `test.only`/`describe.only` immediately, for
-      # free, before any of that.
+      # free, before any of that. Scans both `tests/` (your project's own
+      # specs) and `examples/` (the worked example, discovered by
+      # playwright.config.ts's `testMatch` the same way) — either directory
+      # may not exist yet/anymore depending on where you are in adopting
+      # this template, so each is only passed to `grep` if present.
       - name: Fail on leftover test.only()/describe.only()
         run: |
-          if grep -rEn "\.only\s*\(" tests/; then
+          dirs=()
+          [ -d tests ] && dirs+=(tests)
+          [ -d examples ] && dirs+=(examples)
+          if [ "${#dirs[@]}" -gt 0 ] && grep -rEn "\.only\s*\(" "${dirs[@]}"; then
             echo "::error::test.only()/describe.only() found above — remove it before merging. It would also fail the e2e job below via playwright.config.ts's forbidOnly, just later and more expensively."
             exit 1
           fi
-          echo "No .only() found in tests/."
+          echo "No .only() found."
 
   e2e:
     name: Playwright (${{ github.event.inputs.project || 'chromium' }})
@@ -172,13 +187,16 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
 
       # Only chromium's browser binary by default, and only chromium runs
-      # below by default. This suite targets opencart.com, a real production
-      # site behind Cloudflare — running its full 3-browser matrix from
-      # GitHub's shared runner IP ranges (which Cloudflare's WAF already
-      # sees heavy, unrelated CI traffic from) is a real way to trip the
-      # site's own rate limiter, as documented in README.md. Use the
-      # `workflow_dispatch` "project" input to spot-check firefox/webkit
-      # on demand instead of adding them to the default matrix.
+      # below by default. Real example of why this default is conservative,
+      # from this repo's own worked example (`examples/opencart/`): it
+      # targets www.opencart.com, a real production site behind Cloudflare —
+      # running its full 3-browser matrix from GitHub's shared runner IP
+      # ranges (which Cloudflare's WAF already sees heavy, unrelated CI
+      # traffic from) is a real way to trip the site's own rate limiter, as
+      # documented in README.md. Use the `workflow_dispatch` "project" input
+      # to spot-check firefox/webkit on demand instead of adding them to the
+      # default matrix. Once you've replaced the example with your own
+      # suite, raise this default if your target can take the load.
       - name: Install Playwright browser
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps ${{ github.event.inputs.project || 'chromium' }}
@@ -193,28 +211,34 @@ jobs:
       # Wraps the whole `playwright test` invocation (not just Playwright's
       # own per-test `retries`, which only re-run individual failing tests
       # within one invocation) in a second, outer retry. This specifically
-      # targets opencart.com's Cloudflare rate limiting, where a short cool
-      # -down before a fresh full run has a real chance of succeeding —
-      # confirmed live during development that a rate-limited run recovered
-      # on a later, independent invocation.
+      # exists for a real constraint the worked example under
+      # `examples/opencart/` hits: www.opencart.com's Cloudflare rate
+      # limiting, where a short cool-down before a fresh full run has a real
+      # chance of succeeding — confirmed live during development that a
+      # rate-limited run recovered on a later, independent invocation. Keep
+      # this even after swapping in your own application — it's generically
+      # useful insurance against any transient external flakiness, not just
+      # this one site's limiter.
       #
       # Test selection: `pull_request` runs `@smoke` only — fast feedback on
-      # a PR, and less load against opencart.com's rate-limited Cloudflare
-      # edge (see the "workers" comment in playwright.config.ts for how
-      # easily this site's limiter trips). Every other trigger (`push` to
-      # main, the nightly `schedule`, and `workflow_dispatch`) runs the full
-      # suite (`@smoke` + `@regression`) — those are lower-frequency,
-      # deliberate runs where the full signal is worth the extra load.
-      # `a && b || c` is the standard GitHub Actions ternary idiom (there's
-      # no native `?:` in expression syntax).
+      # a PR, and (while the worked example is still in place) less load
+      # against www.opencart.com's rate-limited Cloudflare edge (see the
+      # "workers" comment in playwright.config.ts for how easily this site's
+      # limiter trips). Every other trigger (`push` to main, the nightly
+      # `schedule`, and `workflow_dispatch`) runs the full suite (`@smoke` +
+      # `@regression`) — those are lower-frequency, deliberate runs where the
+      # full signal is worth the extra load. `a && b || c` is the standard
+      # GitHub Actions ternary idiom (there's no native `?:` in expression
+      # syntax).
       #
       # Composability with the `spec` input: this only ever adds a `--grep`
       # flag, never touches `github.event.inputs.spec`, which still lands in
       # the command verbatim afterwards — so a workflow_dispatch run can
-      # combine both (e.g. `spec: tests/opencart/product.spec.ts`, still
-      # against the full suite since dispatch isn't `pull_request`), or a
-      # user who wants smoke-only via dispatch can just type `--grep @smoke`
-      # into the `spec` box themselves, same as any other extra CLI arg.
+      # combine both (e.g. `spec: examples/opencart/tests/product.spec.ts`,
+      # still against the full suite since dispatch isn't `pull_request`), or
+      # a user who wants smoke-only via dispatch can just type `--grep
+      # @smoke` into the `spec` box themselves, same as any other extra CLI
+      # arg.
       - name: Run Playwright tests
         uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         with:

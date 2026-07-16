@@ -18,9 +18,15 @@ import { env } from './config/env';
  * - All reporter/output artifacts are routed under `reports/` per the
  *   project's directory convention, instead of the tool defaults
  *   (`playwright-report/`, `test-results/`) scattered at the repo root.
+ * - `testDir`/`testMatch`: discovers specs from *both* `tests/` (empty
+ *   until you add your own project's specs) and `examples/` (the worked
+ *   OpenCart example — see README.md's "Worked example" section, and feel
+ *   free to delete `examples/` wholesale once you've replaced it with your
+ *   own suite; nothing else in this config depends on it existing).
  */
 export default defineConfig({
-  testDir: './tests',
+  testDir: '.',
+  testMatch: ['tests/**/*.spec.ts', 'examples/**/*.spec.ts'],
 
   // Fail the build on CI if someone accidentally left `test.only` in.
   forbidOnly: env.isCI,
@@ -31,11 +37,15 @@ export default defineConfig({
   // Undefined lets Playwright pick a sensible default per machine; CI runners
   // are often constrained, so cap workers there to avoid resource starvation.
   //
-  // Tried bumping this to 4, then 3, to speed up the pipeline — both
-  // measurably tripped opencart.com's Cloudflare rate limiter in local
-  // trial runs (5/21 tests failing on HTTP 429 each time, caught by
-  // OpenCartBasePage.assertNotRateLimited). Reverted back to `'50%'`
-  // (~2 workers on GitHub's standard runner), the last known-stable value.
+  // Real example of why this matters, from this repo's own worked example:
+  // bumping this to 4, then 3, to speed up the pipeline both measurably
+  // tripped www.opencart.com's Cloudflare rate limiter in local trial runs
+  // (5/21 example tests failing on HTTP 429 each time, caught by
+  // OpenCartBasePage.assertNotRateLimited — see examples/opencart/). Reverted
+  // back to `'50%'` (~2 workers on GitHub's standard runner), the last
+  // known-stable value. A real application under test may tolerate higher
+  // concurrency just fine — treat this as a starting point, not a fixed
+  // ceiling, and raise it if your own target can take it.
   workers: env.isCI ? '50%' : undefined,
 
   fullyParallel: true,

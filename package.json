@@ -1,7 +1,7 @@
 {
-  "name": "ui-playwright-framework",
+  "name": "playwright-ui-template",
   "version": "1.0.0",
-  "description": "Production-ready Playwright UI test automation framework skeleton (TypeScript, Page Object Model).",
+  "description": "Reusable Playwright + TypeScript starting point (Page Object Model, fixtures, CI, test history dashboard) for any UI test automation project — includes a worked OpenCart example under examples/.",
   "private": true,
   "scripts": {
     "test": "playwright test",
@@ -19,7 +19,7 @@
     "codegen": "playwright codegen",
     "install:browsers": "playwright install --with-deps",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint pages tests fixtures reporters utils config playwright.config.ts eslint.config.js --max-warnings 0",
+    "lint": "eslint . --max-warnings 0",
     "test:smoke": "playwright test --grep @smoke",
     "test:regression": "playwright test --grep @regression"
   },

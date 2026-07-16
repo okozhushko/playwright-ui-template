@@ -1,4 +1,4 @@
-import { test, expect } from '../../fixtures/base.fixture';
+import { test, expect } from '../fixtures/opencart.fixture';
 
 /**
  * There is no conventional multi-item cart/checkout journey on this

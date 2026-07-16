@@ -1,7 +1,7 @@
 import { test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { OpenCartBasePage } from './opencart-base.page';
-import { NavComponent } from '../components/nav.component';
+import { NavComponent } from './components/nav.component';
 
 /**
  * https://www.opencart.com/index.php?route=marketplace/extension/info
@@ -76,7 +76,7 @@ export class ProductPage extends OpenCartBasePage {
    * `route=account/login` instead of adding the extension to a cart. There
    * is no separate `checkout/cart` route on this OpenCart.com instance (it
    * 404s): "Buy" stands in for cart/checkout here. See
-   * `tests/opencart/cart-checkout.spec.ts`.
+   * `examples/opencart/tests/cart-checkout.spec.ts`.
    */
   async buy(): Promise<void> {
     await test.step('Click Buy', async () => {

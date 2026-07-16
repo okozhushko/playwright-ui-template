@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { OpenCartBasePage } from './opencart-base.page';
-import { NavComponent } from '../components/nav.component';
+import { NavComponent } from './components/nav.component';
 
 /**
  * https://www.opencart.com/ — the OpenCart.com marketing homepage.

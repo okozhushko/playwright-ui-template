@@ -1,19 +1,18 @@
-import { test, expect } from '../../fixtures/base.fixture';
-import { uniqueId } from '../../utils/worker-scope';
+import { test, expect } from '../fixtures/opencart.fixture';
+import { uniqueId } from '../../../utils/worker-scope';
 
 /**
  * https://www.opencart.com/index.php?route=account/login and
  * .../route=account/register — opencart.com's real production account
  * system.
  *
- * There are no test credentials for this suite to log in with (unlike the
- * the-internet.herokuapp.com example, which ships a sandbox account) — this
- * is opencart.com's actual account system, so creating one for automated
- * runs isn't appropriate. Coverage here is therefore limited to what's safe
- * and deterministic to exercise against production: the invalid-credentials
- * error path, and the registration form up to (but never including) submit
- * — see `pages/opencart/register.page.ts` for why submission is
- * specifically out of scope (CAPTCHA-gated).
+ * There are no test credentials for this suite to log in with — this is
+ * opencart.com's actual production account system, so creating one for
+ * automated runs isn't appropriate. Coverage here is therefore limited to
+ * what's safe and deterministic to exercise against production: the
+ * invalid-credentials error path, and the registration form up to (but
+ * never including) submit — see `examples/opencart/pages/register.page.ts`
+ * for why submission is specifically out of scope (CAPTCHA-gated).
  *
  * KNOWN BLOCKER — both describe blocks below are marked `.skip`:
  * `route=account/login` and `route=account/register` serve a Cloudflare

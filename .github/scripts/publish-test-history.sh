@@ -10,9 +10,10 @@ set -euo pipefail
 #   1. This workflow triggers on `push: branches: [main]` (see
 #      playwright.yml). A bot commit landing on `main` would immediately
 #      re-trigger the very workflow that produced it — a second full e2e
-#      run against opencart.com's already-documented Cloudflare rate
-#      limiting, to publish a commit that only ever touches a JSON/HTML
-#      file. Pushing to `test-history` instead triggers nothing.
+#      run (which, against the worked example under `examples/opencart/`,
+#      means opencart.com's already-documented Cloudflare rate limiting) to
+#      publish a commit that only ever touches a JSON/HTML file. Pushing to
+#      `test-history` instead triggers nothing.
 #   2. `main` here only changes via reviewed PRs; a bot commit recording
 #      run stats doesn't belong mixed into that history, and would need
 #      `contents: write` + a bypass of any branch-protection review

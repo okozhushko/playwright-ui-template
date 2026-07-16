@@ -30,18 +30,19 @@ module.exports = defineConfig([
   // slower type-aware pass here just to duplicate what typecheck already
   // gates in CI.
   {
-    files: ['pages/**/*.ts', 'tests/**/*.ts', 'fixtures/**/*.ts', 'reporters/**/*.ts', 'utils/**/*.ts', 'config/**/*.ts', 'playwright.config.ts'],
+    files: ['pages/**/*.ts', 'tests/**/*.ts', 'fixtures/**/*.ts', 'reporters/**/*.ts', 'utils/**/*.ts', 'config/**/*.ts', 'examples/**/*.ts', 'playwright.config.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
   },
 
   // Playwright anti-pattern rules. Scoped to the directories that actually
   // exercise the Playwright Page/Locator/test API surface these rules
-  // police (spec files, Page Objects, and the fixture file that wires Page
-  // Objects together) — reporters/, utils/, and config/ never touch that
-  // API (reporters/ only implements the separate `Reporter` interface), so
-  // applying these rules there would just be noise with nothing to catch.
+  // police (spec files, Page Objects, and the fixture files that wire Page
+  // Objects together, including the worked example under `examples/`) —
+  // reporters/, utils/, and config/ never touch that API (reporters/ only
+  // implements the separate `Reporter` interface), so applying these rules
+  // there would just be noise with nothing to catch.
   {
-    files: ['tests/**/*.ts', 'pages/**/*.ts', 'fixtures/**/*.ts'],
+    files: ['tests/**/*.ts', 'pages/**/*.ts', 'fixtures/**/*.ts', 'examples/**/*.ts'],
     extends: [playwright.configs['flat/recommended']],
     rules: {
       // Elevated from the preset's default "warn" to "error" — this is a

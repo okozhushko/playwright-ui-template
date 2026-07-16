@@ -10,7 +10,8 @@ import type { Page } from '@playwright/test';
  *
  * Extend this class for page-level objects. For a UI region reused *across*
  * several pages (nav bar, footer, a modal), compose a `<Name>Component`
- * instead of inheriting — see `pages/components/nav.component.ts`.
+ * instead of inheriting — see `examples/opencart/pages/components/nav.component.ts`
+ * for a worked example.
  */
 export class BasePage {
   constructor(protected readonly page: Page) {}
