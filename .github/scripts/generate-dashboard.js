@@ -1,47 +1,18 @@
 #!/usr/bin/env node
 /**
- * Renders a single self-contained HTML dashboard from the accumulated test
- * -history file (see append-test-history.js).
+ * Renders a self-contained HTML dashboard from the test-history file.
  *
- * Deliberately no charting library, CDN script, or client-side fetch:
- * - No CDN (Chart.js etc.) because this file needs to render when opened
- *   straight off disk (`file://`) or from GitHub Pages with no guaranteed
- *   network access to a third-party CDN.
- * - No `fetch('./history.json')` at runtime either — browsers block
- *   cross-origin-style XHR/fetch from a `file://` page fetching another
- *   local file (Chrome/Edge, in particular), so that would silently break
- *   the "open the HTML file locally" use case this is meant to support.
- * - Instead, every chart is plain SVG computed here, at generation time,
- *   and baked directly into the HTML markup. Opening the file needs zero
- *   JavaScript execution — it's a static document, which is also exactly
- *   what makes it safe to show a non-technical client without caveats.
- *
- * Regenerated on every run that appends history (see
- * publish-test-history.sh) — never hand-edited.
+ * Charts are plain SVG computed here, with no CDN script and no runtime
+ * fetch of history.json: the page must render when opened from disk
+ * (file://), where browsers block fetching sibling files.
  */
 const fs = require('node:fs');
-const path = require('node:path');
 
-const historyPath = process.argv[2] ?? 'reports/history.json';
-const outputPath = process.argv[3] ?? 'reports/dashboard.html';
+const [historyPath, outputPath] = process.argv.slice(2);
 
-// Only the most recent runs are actually legible as individual bars/points
-// in a chart this size — older ones are still in history.json for anyone
-// who wants to dig in, just not rendered.
+// Roughly the most bars that stay legible at the chart's 900px width.
 const MAX_CHART_POINTS = 50;
 const RECENT_TABLE_ROWS = 15;
-
-function readHistory() {
-  if (!fs.existsSync(historyPath)) {
-    return [];
-  }
-  try {
-    const parsed = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
 
 function escapeHtml(value) {
   return String(value)
@@ -52,9 +23,7 @@ function escapeHtml(value) {
 }
 
 function formatDate(isoString) {
-  const d = new Date(isoString);
-  if (Number.isNaN(d.getTime())) return 'unknown';
-  return d.toISOString().slice(0, 16).replace('T', ' ');
+  return isoString.slice(0, 16).replace('T', ' ');
 }
 
 /** Stacked bar chart: passed/flaky/failed/skipped counts per run. */
@@ -67,7 +36,7 @@ function renderStackedBarChart(runs) {
   const plotWidth = width - marginLeft - 10;
   const plotHeight = height - marginTop - marginBottom;
 
-  const maxTotal = Math.max(1, ...runs.map((r) => r.total ?? 0));
+  const maxTotal = Math.max(1, ...runs.map((r) => r.total));
   const barGap = 2;
   const barWidth = Math.max(2, plotWidth / runs.length - barGap);
 
@@ -79,7 +48,7 @@ function renderStackedBarChart(runs) {
     const x = marginLeft + i * (barWidth + barGap);
     let yCursor = marginTop + plotHeight;
     for (const key of segments) {
-      const value = run[key] ?? 0;
+      const value = run[key];
       if (value === 0) continue;
       const segHeight = (value / maxTotal) * plotHeight;
       yCursor -= segHeight;
@@ -117,7 +86,7 @@ function renderTotalGrowthLine(runs) {
   const plotWidth = width - marginLeft - 10;
   const plotHeight = height - marginTop - marginBottom;
 
-  const totals = runs.map((r) => r.total ?? 0);
+  const totals = runs.map((r) => r.total);
   const maxTotal = Math.max(1, ...totals);
   const minTotal = Math.min(...totals, maxTotal);
   const range = Math.max(1, maxTotal - minTotal);
@@ -148,22 +117,19 @@ function renderTotalGrowthLine(runs) {
 
 function renderRecentRunsTable(runs) {
   const recent = runs.slice(-RECENT_TABLE_ROWS).reverse();
-  if (recent.length === 0) {
-    return '<p class="muted">No runs recorded yet.</p>';
-  }
   const rows = recent
     .map((run) => {
-      const passRate = run.total ? Math.round(((run.passed ?? 0) / run.total) * 100) : 0;
+      const passRate = run.total ? Math.round((run.passed / run.total) * 100) : 0;
       return `<tr>
         <td>${escapeHtml(formatDate(run.timestamp))}</td>
-        <td>${escapeHtml(run.branch ?? 'unknown')}</td>
-        <td>${escapeHtml(run.testEnv ?? 'prod')}</td>
-        <td>${run.passed ?? 0}</td>
-        <td>${run.failed ?? 0}</td>
-        <td>${run.skipped ?? 0}</td>
-        <td class="${(run.flaky ?? 0) > 0 ? 'flaky-cell' : ''}">${run.flaky ?? 0}</td>
+        <td>${escapeHtml(run.branch)}</td>
+        <td>${escapeHtml(run.testEnv)}</td>
+        <td>${run.passed}</td>
+        <td>${run.failed}</td>
+        <td>${run.skipped}</td>
+        <td class="${run.flaky > 0 ? 'flaky-cell' : ''}">${run.flaky}</td>
         <td>${passRate}%</td>
-        <td>${((run.durationMs ?? 0) / 1000).toFixed(1)}s</td>
+        <td>${(run.durationMs / 1000).toFixed(1)}s</td>
       </tr>`;
     })
     .join('');
@@ -174,24 +140,16 @@ function renderRecentRunsTable(runs) {
   </table>`;
 }
 
-function renderEmptyState() {
-  return `<p class="muted">No test history recorded yet. This dashboard fills in after the first run of
-  <code>.github/workflows/playwright.yml</code> pushes to <code>main</code> — see README's "Test history dashboard" section.</p>`;
-}
-
 function render(history) {
   const generatedAt = new Date().toISOString();
   const chartRuns = history.slice(-MAX_CHART_POINTS);
   const latest = history[history.length - 1];
 
-  const totalTests = latest?.total ?? 0;
-  const passRate = latest?.total ? Math.round(((latest.passed ?? 0) / latest.total) * 100) : 0;
-  const flakyCount = latest?.flaky ?? 0;
+  const totalTests = latest.total;
+  const passRate = latest.total ? Math.round((latest.passed / latest.total) * 100) : 0;
+  const flakyCount = latest.flaky;
 
-  const body =
-    history.length === 0
-      ? renderEmptyState()
-      : `
+  const body = `
     <section class="cards">
       <div class="card">
         <div class="card-label">Total tests (latest run)</div>
@@ -274,10 +232,9 @@ function render(history) {
 `;
 }
 
-const history = readHistory();
+const history = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
 const html = render(history);
 
-fs.mkdirSync(path.dirname(outputPath), { recursive: true });
 fs.writeFileSync(outputPath, html);
 
-console.log(`Wrote dashboard to ${outputPath} (${history.length} history record(s)).`);
+console.log(`Wrote dashboard to ${outputPath} (${history.length} records).`);

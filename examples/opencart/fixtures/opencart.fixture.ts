@@ -5,17 +5,6 @@ import { ProductPage } from '../pages/product.page';
 import { OpenCartLoginPage } from '../pages/login.page';
 import { OpenCartRegisterPage } from '../pages/register.page';
 
-/**
- * Extends the base Playwright `test` with one fixture per Page Object, so
- * spec files consume `{ openCartHomePage }` instead of hand-rolling `new
- * OpenCartHomePage(page)` everywhere. Each fixture is created fresh per test
- * (default scope), which is what keeps tests independent and safe to run
- * `fullyParallel`.
- *
- * Auth/session shortcuts (e.g. a `storageState`-backed `authenticatedPage`
- * fixture via `globalSetup`) are intentionally NOT included here — wiring
- * that up is a test-data-engineer concern. Flag it if a suite needs one.
- */
 type Fixtures = {
   openCartHomePage: OpenCartHomePage;
   marketplacePage: MarketplacePage;
@@ -28,22 +17,22 @@ export const test = base.extend<Fixtures>({
   openCartHomePage: async ({ page }, use) => {
     await use(new OpenCartHomePage(page));
   },
-
   marketplacePage: async ({ page }, use) => {
     await use(new MarketplacePage(page));
   },
-
   productPage: async ({ page }, use) => {
     await use(new ProductPage(page));
   },
-
   openCartLoginPage: async ({ page }, use) => {
     await use(new OpenCartLoginPage(page));
   },
-
   openCartRegisterPage: async ({ page }, use) => {
     await use(new OpenCartRegisterPage(page));
   },
 });
 
 export { expect } from '@playwright/test';
+
+// Long-lived listings, pinned by ID so tests don't depend on Featured/Recent ordering.
+export const FREE_EXTENSION = { id: 32336, name: 'Facebook for OpenCart' };
+export const PAID_EXTENSION = { id: 21842, name: 'Pro Email Template', price: '$49.00' };

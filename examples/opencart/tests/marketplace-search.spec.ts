@@ -1,16 +1,10 @@
 import { test, expect } from '../fixtures/opencart.fixture';
 
-/**
- * https://www.opencart.com/index.php?route=marketplace/extension — search,
- * category filtering and sorting on the extension/theme "product listing".
- */
 test.describe('Marketplace search and filters', () => {
   test.beforeEach(async ({ marketplacePage }) => {
     await marketplacePage.goto();
   });
 
-  // The one @smoke pick for this file: proves the core Marketplace search
-  // flow (this site's "product catalog" search) actually returns results.
   test('searching for a known term returns matching extensions', { tag: '@smoke' }, async ({
     marketplacePage,
     page,
@@ -22,10 +16,7 @@ test.describe('Marketplace search and filters', () => {
   });
 
   test('searching for a term with no matches returns zero results', { tag: '@regression' }, async ({ marketplacePage }) => {
-    // Confirmed live: OpenCart.com renders no "no results" message for a
-    // search with zero matches — the result grid (and its "Featured"
-    // heading) is simply omitted. Asserting on the absence of result links
-    // is the only reliable signal available here.
+    // The site shows no "no results" message; the result grid is just omitted.
     await marketplacePage.search('zzzznonexistentextensionxyz');
 
     await expect(marketplacePage.resultLinks).toHaveCount(0);

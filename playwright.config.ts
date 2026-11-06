@@ -1,51 +1,20 @@
 import { defineConfig, devices } from '@playwright/test';
 import { env } from './config/env';
 
-/**
- * See https://playwright.dev/docs/test-configuration for the full reference.
- *
- * Key decisions, explained:
- * - `fullyParallel: true` is the default posture — tests/files run in parallel
- *   by default. If a spec genuinely needs shared state, opt it into
- *   `test.describe.configure({ mode: 'serial' })` locally and treat that as a
- *   smell to fix, not a pattern to spread.
- * - `retries` are CI-only. A test that only passes on retry is a bug, not a
- *   feature; retries exist to absorb real environment flakiness (network
- *   blips, slow CI runners), not to hide broken tests.
- * - `trace`/`screenshot`/`video` are captured "on-first-retry" /
- *   "only-on-failure" so CI artifacts stay small but a failure is always
- *   debuggable via `npx playwright show-trace`.
- * - All reporter/output artifacts are routed under `reports/` per the
- *   project's directory convention, instead of the tool defaults
- *   (`playwright-report/`, `test-results/`) scattered at the repo root.
- * - `testDir`/`testMatch`: discovers specs from *both* `tests/` (empty
- *   until you add your own project's specs) and `examples/` (the worked
- *   OpenCart example — see README.md's "Worked example" section, and feel
- *   free to delete `examples/` wholesale once you've replaced it with your
- *   own suite; nothing else in this config depends on it existing).
- */
+// testDir '.' + testMatch picks up both your own specs (tests/) and the
+// worked example (examples/); deleting examples/ needs no config change.
 export default defineConfig({
   testDir: '.',
   testMatch: ['tests/**/*.spec.ts', 'examples/**/*.spec.ts'],
 
-  // Fail the build on CI if someone accidentally left `test.only` in.
   forbidOnly: env.isCI,
 
-  // Absorb genuine CI flakiness only — never mask a broken test locally.
+  // CI-only: a test that needs a retry to pass is a bug to investigate.
   retries: env.isCI ? 2 : 0,
 
-  // Undefined lets Playwright pick a sensible default per machine; CI runners
-  // are often constrained, so cap workers there to avoid resource starvation.
-  //
-  // Real example of why this matters, from this repo's own worked example:
-  // bumping this to 4, then 3, to speed up the pipeline both measurably
-  // tripped www.opencart.com's Cloudflare rate limiter in local trial runs
-  // (5/21 example tests failing on HTTP 429 each time, caught by
-  // OpenCartBasePage.assertNotRateLimited — see examples/opencart/). Reverted
-  // back to `'50%'` (~2 workers on GitHub's standard runner), the last
-  // known-stable value. A real application under test may tolerate higher
-  // concurrency just fine — treat this as a starting point, not a fixed
-  // ceiling, and raise it if your own target can take it.
+  // ~2 workers on a standard GitHub runner. The worked example's target
+  // (www.opencart.com) rate-limits at 3+ concurrent workers; raise this if
+  // your own application can take more load.
   workers: env.isCI ? '50%' : undefined,
 
   fullyParallel: true,
@@ -56,19 +25,10 @@ export default defineConfig({
   },
 
   reporter: [
-    // A from-scratch terminal reporter instead of the built-in `list` — see
-    // its own doc comment (reporters/custom-reporter.ts) for exactly why:
-    // in short, `list` repeats the same test identity across its live line
-    // and its final failure summary, and always prints Expected/Received
-    // *before* the source code frame, and neither of those is configurable
-    // via `list`'s own reporter options.
     ['./reporters/custom-reporter.ts'],
     ['html', { outputFolder: 'reports/html', open: 'never' }],
     ['junit', { outputFile: 'reports/junit/results.xml' }],
-    // Structured per-test attempt data — consumed by the CI "flag flaky
-    // passes" quality gate (.github/workflows/playwright.yml), which reads
-    // this to find any test that only passed after a retry. Not meant for
-    // humans; the custom/html reporters above are.
+    // Read by the CI scripts in .github/scripts/.
     ['json', { outputFile: 'reports/results.json' }],
   ],
   outputDir: 'reports/test-results',

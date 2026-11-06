@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type {
   FullConfig,
   FullResult,
@@ -9,28 +10,13 @@ import type {
   TestResult,
   TestStep,
 } from '@playwright/test/reporter';
-import { terminalLink } from './terminal-links';
 
 /**
- * A from-scratch terminal reporter, replacing the built-in `list` reporter
- * (see `playwright.config.ts`).
- *
- * Why not `list`: it works well, but its live per-test line and its final
- * numbered failure summary both print the same "[project] › file › ... ›
- * title" identity for the same test, and its failure block always prints
- * the error message (Expected/Received) *before* the source code frame —
- * neither of those is configurable via `list`'s reporter options, since
- * that formatting is internal to Playwright, not an exposed extension
- * point. Confirmed live, both while building this project's screenshot-link
- * reporter and by inspecting the `list` reporter's own behavior directly.
- *
- * This reporter prints each test exactly once — one line with the project,
- * full title, and outcome — and, on failure, the code location + code
- * frame *before* the error message (which is where Expected/Received
- * actually live), plus a clickable screenshot link. `TestError`'s
- * `location`/`snippet`/`message` are separate, stable fields (not a single
- * blob to parse), which is what makes reordering them straightforward and
- * not fragile.
+ * Terminal reporter used instead of the built-in `list`, which cannot be
+ * configured to (a) print each test's identity once rather than again in a
+ * final failure summary, or (b) print the code frame before the
+ * Expected/Received message. Also prints `test.step()` titles live and a
+ * clickable screenshot link on failure.
  */
 
 const STATUS_ICON: Record<TestResult['status'], string> = {
@@ -41,6 +27,17 @@ const STATUS_ICON: Record<TestResult['status'], string> = {
   skipped: '-',
 };
 
+// OSC 8 terminal hyperlink. Only emitted on a TTY: a piped log or CI viewer
+// would show the raw escape bytes.
+function terminalLink(absolutePath: string): string {
+  if (!process.stdout.isTTY) {
+    return absolutePath;
+  }
+  const osc8 = '\x1B]8;;';
+  const bel = '\x07';
+  return `${osc8}${pathToFileURL(absolutePath).href}${bel}${absolutePath}${osc8}${bel}`;
+}
+
 function relative(file: string): string {
   return path.relative(process.cwd(), file);
 }
@@ -49,12 +46,18 @@ function formatDuration(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-/** Prefixes every line of `text` with `prefix`, for visual grouping under a test's main line. */
-function indent(text: string, prefix = '    '): string {
+function indent(text: string): string {
   return text
     .split('\n')
-    .map((line) => `${prefix}${line}`)
+    .map((line) => `    ${line}`)
     .join('\n');
+}
+
+// titlePath() is [root, project, file, ...describes, title]. The file is
+// dropped because a failure already prints `error.location`.
+function describeTest(test: TestCase): { project: string; title: string } {
+  const titlePath = test.titlePath();
+  return { project: titlePath[1], title: titlePath.slice(3).join(' › ') };
 }
 
 export default class CustomReporter implements Reporter {
@@ -65,59 +68,39 @@ export default class CustomReporter implements Reporter {
     this.rootSuite = suite;
   }
 
-  // Only `test.step()` calls (this project's Page Object actions — see
-  // e.g. `examples/opencart/pages/marketplace.page.ts`'s `search()`) are
-  // printed live, not every internal Playwright API/fixture/hook step —
-  // those would be far too noisy to be useful here.
+  // Only explicit `test.step()` calls; Playwright's internal API/hook steps
+  // would drown them out.
   onStepEnd(_test: TestCase, _result: TestResult, step: TestStep): void {
-    if (step.category !== 'test.step') {
-      return;
+    if (step.category === 'test.step') {
+      console.log(`    › ${step.title} (${formatDuration(step.duration)})`);
     }
-    console.log(`    › ${step.title} (${formatDuration(step.duration)})`);
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
     this.testCount += 1;
 
-    // titlePath() is [root, project, file, ...describe blocks, test title].
-    // The project name is worth keeping (which browser ran this); the file
-    // path is dropped as redundant once we already print `error.location`
-    // below on a failure.
-    const project = test.titlePath()[1] ?? '';
-    const title = test.titlePath().slice(3).join(' › ');
-    const icon = STATUS_ICON[result.status] ?? '?';
+    const { project, title } = describeTest(test);
     const retrySuffix = result.retry > 0 ? ` (retry #${result.retry})` : '';
     const durationSuffix = result.status === 'skipped' ? '' : ` (${formatDuration(result.duration)})`;
-
-    console.log(`\n${icon} ${this.testCount} [${project}] ${title}${retrySuffix}${durationSuffix}`);
+    console.log(`\n${STATUS_ICON[result.status]} ${this.testCount} [${project}] ${title}${retrySuffix}${durationSuffix}`);
 
     for (const error of result.errors) {
       this.printError(error);
     }
 
-    const screenshot = result.attachments.find(
-      (attachment) => attachment.name === 'screenshot' && attachment.path
-    );
+    const screenshot = result.attachments.find((attachment) => attachment.name === 'screenshot' && attachment.path);
     if (screenshot?.path) {
       console.log(`\n  📸 Screenshot: ${terminalLink(screenshot.path)}`);
     }
   }
 
   private printError(error: TestError): void {
-    // Code location + code frame FIRST — "where in my test did this
-    // happen" — then the error message (which is where Playwright's
-    // matchers put Expected/Received/Locator/Call log) second. This order
-    // is the entire point of this reporter; see the class doc comment.
     if (error.location) {
-      console.log(
-        `\n  at ${relative(error.location.file)}:${error.location.line}:${error.location.column}`
-      );
+      console.log(`\n  at ${relative(error.location.file)}:${error.location.line}:${error.location.column}`);
     }
-
     if (error.snippet) {
       console.log(`\n${indent(error.snippet)}`);
     }
-
     if (error.message) {
       console.log(`\n${indent(error.message.trimEnd())}`);
     }
@@ -126,57 +109,34 @@ export default class CustomReporter implements Reporter {
   onEnd(result: FullResult): void {
     const tests = this.rootSuite?.allTests() ?? [];
 
-    // `npx playwright test --list` never calls `onTestEnd` (no test
-    // actually runs — confirmed by reading Playwright's own runner: list
-    // mode only runs a "load" + "report begin" task, skipping the "run
-    // tests" task entirely) but still calls `onEnd`. Built-in reporters
-    // named exactly `list`/`dot`/`line` get silently swapped for an
-    // internal list-mode reporter in that case; a custom reporter (loaded
-    // by file path, like this one) does not, and there's no public,
-    // documented way to ask "is this a --list run?" directly. Detecting it
-    // indirectly — tests exist, but none of them ever reached
-    // `onTestEnd` — is what lets this reporter still print a sensible
-    // enumeration instead of a nonsensical "0 passed, 0 failed, N skipped".
+    // `playwright test --list` calls onEnd without ever calling onTestEnd, and
+    // exposes no flag for it to custom reporters. Print the listing instead
+    // of a "0 passed, N skipped" summary.
     if (this.testCount === 0 && tests.length > 0) {
       this.printList(tests);
       return;
     }
 
-    let passed = 0;
-    let failed = 0;
-    let skipped = 0;
-    let flaky = 0;
-
+    const counts = { passed: 0, failed: 0, skipped: 0, flaky: 0 };
     for (const test of tests) {
-      switch (test.outcome()) {
-        case 'skipped':
-          skipped += 1;
-          break;
-        case 'flaky':
-          flaky += 1;
-          break;
-        case 'unexpected':
-          failed += 1;
-          break;
-        default:
-          passed += 1;
-      }
+      const outcome = test.outcome();
+      if (outcome === 'expected') counts.passed += 1;
+      else if (outcome === 'unexpected') counts.failed += 1;
+      else if (outcome === 'skipped') counts.skipped += 1;
+      else counts.flaky += 1;
     }
 
     console.log(
-      `\n${passed} passed, ${failed} failed, ${skipped} skipped, ${flaky} flaky (${formatDuration(result.duration)})`
+      `\n${counts.passed} passed, ${counts.failed} failed, ${counts.skipped} skipped, ${counts.flaky} flaky (${formatDuration(result.duration)})`
     );
   }
 
   private printList(tests: TestCase[]): void {
     for (const test of tests) {
-      const project = test.titlePath()[1] ?? '';
-      const title = test.titlePath().slice(3).join(' › ');
-      console.log(
-        `  [${project}] › ${relative(test.location.file)}:${test.location.line}:${test.location.column} › ${title}`
-      );
+      const { project, title } = describeTest(test);
+      const { file, line, column } = test.location;
+      console.log(`  [${project}] › ${relative(file)}:${line}:${column} › ${title}`);
     }
-
     const fileCount = new Set(tests.map((test) => test.location.file)).size;
     console.log(`\nTotal: ${tests.length} test${tests.length === 1 ? '' : 's'} in ${fileCount} file${fileCount === 1 ? '' : 's'}`);
   }

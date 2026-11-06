@@ -1,52 +1,32 @@
 #!/usr/bin/env node
 /**
- * Quality gate: flags any test that only passed after Playwright retried it.
+ * Flags every test that only passed after a retry, as a warning annotation
+ * plus a job-summary table.
  *
- * playwright.config.ts's own comment says it plainly: "A test that only
- * passes on retry is a bug, not a feature." This script is what actually
- * checks that on CI, by reading the JSON reporter's per-attempt results
- * (reports/results.json) rather than just the pass/fail summary line, which
- * hides retries entirely.
- *
- * Deliberately a warning annotation, not a hard failure: whatever suite this
- * runs against may have a documented, external rate-limiting/flakiness risk
- * that `retries` legitimately exists to absorb — the worked example under
- * `examples/opencart/` is one real instance of this (a real production site,
- * opencart.com, behind Cloudflare; see README.md and
- * examples/opencart/tests/cart-checkout.spec.ts). Silently ignoring retries
- * would hide real bugs; hard-failing on every retry would also fail the
- * build for an already-documented, external cause. Surfacing it loudly
- * (without blocking) is the middle ground — tighten this to
- * `process.exitCode = 1` once/if your suite has no such external flakiness
- * source to absorb.
+ * A warning rather than a failure because the worked example's target has
+ * known external rate limiting that retries legitimately absorb. Set
+ * `process.exitCode = 1` at the end once your suite has no such source.
  */
 const fs = require('node:fs');
+const { readJsonReport } = require('./lib/results-summary');
 
 const resultsPath = process.argv[2] ?? 'reports/results.json';
 
-if (!fs.existsSync(resultsPath)) {
+const report = readJsonReport(resultsPath);
+if (!report) {
   console.log(`No ${resultsPath} found — skipping flaky-pass check.`);
   process.exit(0);
 }
 
-const report = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
-
-/** @type {{ title: string; file: string; attempts: number }[]} */
 const flakyPasses = [];
 
 function walkSuites(suites) {
-  for (const suite of suites ?? []) {
-    walkSuites(suite.suites);
-    for (const spec of suite.specs ?? []) {
-      for (const test of spec.tests ?? []) {
-        const attempts = test.results?.length ?? 0;
-        const finalResult = test.results?.at(-1);
-        if (attempts > 1 && finalResult?.status === 'passed') {
-          flakyPasses.push({
-            title: spec.title,
-            file: spec.file ?? 'unknown file',
-            attempts,
-          });
+  for (const suite of suites) {
+    walkSuites(suite.suites ?? []);
+    for (const spec of suite.specs) {
+      for (const test of spec.tests) {
+        if (test.status === 'flaky') {
+          flakyPasses.push({ title: spec.title, file: spec.file, project: test.projectName, attempts: test.results.length });
         }
       }
     }
@@ -56,20 +36,17 @@ function walkSuites(suites) {
 walkSuites(report.suites);
 
 if (flakyPasses.length === 0) {
-  console.log('No tests needed a retry to pass. ✅');
+  console.log('No tests needed a retry to pass.');
   process.exit(0);
 }
 
 let summary = '### ⚠️ Tests that only passed after a retry\n\n';
-summary += '| Test | File | Attempts |\n|---|---|---|\n';
+summary += '| Test | Project | File | Attempts |\n|---|---|---|---|\n';
 
-for (const { title, file, attempts } of flakyPasses) {
-  console.log(`::warning file=${file}::"${title}" only passed after ${attempts} attempt(s).`);
-  summary += `| ${title} | ${file} | ${attempts} |\n`;
+for (const { title, file, project, attempts } of flakyPasses) {
+  console.log(`::warning file=${file}::"${title}" [${project}] only passed after ${attempts} attempts.`);
+  summary += `| ${title} | ${project} | ${file} | ${attempts} |\n`;
 }
-
-summary +=
-  '\nA test that only passes on retry is a bug to investigate, not a pattern to accept — see `playwright.config.ts`.\n';
 
 if (process.env.GITHUB_STEP_SUMMARY) {
   fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);

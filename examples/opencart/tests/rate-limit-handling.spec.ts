@@ -1,23 +1,8 @@
 import { test, expect } from '../fixtures/opencart.fixture';
 
-/**
- * Regression coverage for `OpenCartBasePage.assertNotRateLimited`.
- *
- * www.opencart.com is fronted by Cloudflare with real, documented per-IP
- * rate limiting: a request over the threshold gets an HTTP 429 "Error 1015
- * / You are being rate limited" interstitial instead of the real page.
- * Confirmed live in `reports/test-results/` failure artifacts (e.g. Ray ID
- * a1c2b50c1da7eed5, 2026-07-16 17:25:37 UTC) and reproduced directly by
- * running the OpenCart suite with several parallel workers.
- *
- * Deterministically reproduced here via `page.route()` (rather than waiting
- * for the live rate limit to recur) so this doesn't depend on live network
- * conditions — it exercises the *handling*, not the live limiter itself.
- */
+// Covers the HTTP 429 check in OpenCartBasePage.gotoPath. The response is
+// mocked so the test doesn't depend on actually tripping the live limiter.
 test.describe('Cloudflare rate-limit handling', () => {
-  // The one @smoke pick for this file: this is the rate-limit guard itself
-  // (`OpenCartBasePage.assertNotRateLimited`) — high-value and fast since
-  // it's mocked, not dependent on the live limiter actually tripping.
   test('gotoPath fails fast with a clear message on an HTTP 429, instead of a misleading locator timeout', { tag: '@smoke' }, async ({
     page,
     openCartHomePage,
